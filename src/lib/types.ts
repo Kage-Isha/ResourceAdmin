@@ -21,12 +21,6 @@ export interface UserDetail extends User {
   bio: string | null
   date_of_birth: string | null
   phone_number: string
-  address: string
-  city: string
-  country: string
-  postal_code: string
-  latitude: number | null
-  longitude: number | null
   is_superuser: boolean
   facebook_url: string | null
   twitter_url: string | null

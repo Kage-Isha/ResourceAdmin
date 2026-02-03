@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usersAPI, newsAPI } from '@/lib/api'
+import { usersAPI, newsAPI, reportsAPI } from '@/lib/api'
 import { UserStatistics } from '@/lib/types'
 import { Users, Newspaper, CheckCircle, XCircle, Flag, Clock, AlertTriangle } from 'lucide-react'
 
@@ -25,36 +25,32 @@ export default function DashboardPage() {
   const fetchStatistics = async () => {
     try {
       const token = localStorage.getItem('adminToken')
-      
+
       const [userStatsRes, newsRes] = await Promise.all([
         usersAPI.getStatistics(),
         newsAPI.getNews({ page_size: 1 })
       ])
-      
+
       setUserStats(userStatsRes.data)
-      
+
       // Fetch news counts
       const [publishedRes, draftRes] = await Promise.all([
         newsAPI.getNews({ status: 'published', page_size: 1 }),
         newsAPI.getNews({ status: 'draft', page_size: 1 })
       ])
-      
+
       setNewsCount({
         total: newsRes.data.count || 0,
         published: publishedRes.data.count || 0,
         draft: draftRes.data.count || 0
       })
-      
+
       // Fetch report statistics
       try {
-        const reportRes = await fetch('http://localhost:8000/api/admin/reports/dashboard/', {
-          headers: {
-            'Authorization': `Token ${token}`,
-          },
-        })
-        
-        if (reportRes.ok) {
-          const reportData = await reportRes.json()
+        const reportRes = await reportsAPI.getReportDashboard()
+
+        if (reportRes.status === 200) {
+          const reportData = reportRes.data
           setReportStats({
             total: reportData.summary.total_reports || 0,
             pending: reportData.summary.pending_reports || 0,

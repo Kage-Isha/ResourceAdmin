@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Flag, Search, Filter, Eye, CheckCircle, XCircle, Clock, AlertTriangle } from 'lucide-react'
+import { reportsAPI } from '@/lib/api'
+import { Flag, Search, Filter, Eye, CheckCircle, XCircle, Clock, AlertTriangle, Download } from 'lucide-react'
+
 
 interface Report {
   id: number
@@ -31,6 +33,17 @@ interface Report {
   reviewed_at: string | null
   admin_notes: string
   action_taken: string
+  reported_content_details?: {
+    type: string
+    id: number
+    title?: string
+    material_type?: string
+    material_type_raw?: string
+    pdf_download_url?: string
+    book_image_url?: string
+    semester?: string
+    course?: string
+  }
 }
 
 interface ReportStats {
@@ -50,12 +63,12 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true)
   const [selectedReport, setSelectedReport] = useState<Report | null>(null)
   const [showModal, setShowModal] = useState(false)
-  
+
   // Filters
   const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
-  
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)
   const [totalCount, setTotalCount] = useState(0)
@@ -68,20 +81,9 @@ export default function ReportsPage() {
 
   const fetchStats = async () => {
     try {
-      const token = localStorage.getItem('adminToken')
-      const response = await fetch('http://localhost:8000/api/admin/reports/dashboard/', {
-        headers: {
-          'Authorization': `Token ${token}`,
-        },
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        setStats(data)
-      } else {
-        console.error('Failed to fetch stats:', response.status, response.statusText)
-      }
-    } catch (error) {
+      const response = await reportsAPI.getReportDashboard()
+      setStats(response.data)
+    } catch (error: any) {
       console.error('Error fetching stats:', error)
     }
   }
@@ -89,33 +91,23 @@ export default function ReportsPage() {
   const fetchReports = async () => {
     setLoading(true)
     try {
-      const token = localStorage.getItem('adminToken')
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        page_size: pageSize.toString(),
-      })
-      
-      if (statusFilter) params.append('status', statusFilter)
-      if (typeFilter) params.append('type', typeFilter)
-      if (searchQuery) params.append('search', searchQuery)
-      
-      const response = await fetch(`http://localhost:8000/api/admin/reports/?${params}`, {
-        headers: {
-          'Authorization': `Token ${token}`,
-        },
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        setReports(data.results)
-        setTotalCount(data.count)
-      } else {
-        console.error('Failed to fetch reports:', response.status, response.statusText)
-        const errorText = await response.text()
-        console.error('Error details:', errorText)
+      const params: any = {
+        page: currentPage,
+        page_size: pageSize,
       }
-    } catch (error) {
+
+      if (statusFilter) params.status = statusFilter
+      if (typeFilter) params.type = typeFilter
+      if (searchQuery) params.search = searchQuery
+
+      const response = await reportsAPI.getReports(params)
+      setReports(response.data.results)
+      setTotalCount(response.data.count)
+    } catch (error: any) {
       console.error('Error fetching reports:', error)
+      if (error.response) {
+        console.error('Error details:', error.response.data)
+      }
     } finally {
       setLoading(false)
     }
@@ -124,57 +116,71 @@ export default function ReportsPage() {
   const handleAction = async (reportId: number, action: 'verify' | 'reject' | 'mark_under_review') => {
     const actionTaken = prompt('Action taken (required for verify):')
     const adminNotes = prompt('Admin notes (optional):')
-    
+
     if (action === 'verify' && !actionTaken) {
       alert('Action taken is required for verification')
       return
     }
-    
+
     try {
-      const token = localStorage.getItem('adminToken')
-      const response = await fetch(`http://localhost:8000/api/admin/reports/${reportId}/${action}/`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Token ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          action_taken: actionTaken || '',
-          admin_notes: adminNotes || '',
-        }),
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        alert(data.message)
+      const data = {
+        action_taken: actionTaken || '',
+        admin_notes: adminNotes || '',
+      }
+
+      let response
+      if (action === 'verify') response = await reportsAPI.verifyReport(reportId, data)
+      else if (action === 'reject') response = await reportsAPI.rejectReport(reportId, data)
+      else if (action === 'mark_under_review') response = await reportsAPI.markUnderReview(reportId)
+
+      if (response && response.status < 300) {
+        alert(response.data.message)
         fetchReports()
         fetchStats()
         setShowModal(false)
+      }
+    } catch (error: any) {
+      console.error('Error performing action:', error)
+      alert(error.response?.data?.message || 'Failed to perform action')
+    }
+  }
+
+  const handleDownloadPDF = async (url: string, filename: string) => {
+    try {
+      const token = localStorage.getItem('adminToken')
+      const response = await fetch(url, {
+        headers: {
+          'Authorization': `Token ${token}`,
+        },
+      })
+
+      if (response.ok) {
+        const blob = await response.blob()
+        const downloadUrl = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = downloadUrl
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        window.URL.revokeObjectURL(downloadUrl)
+        document.body.removeChild(a)
       } else {
-        const error = await response.json()
-        alert(error.message || 'Action failed')
+        alert('Failed to download PDF. Please try again.')
       }
     } catch (error) {
-      console.error('Error performing action:', error)
-      alert('Failed to perform action')
+      console.error('Error downloading PDF:', error)
+      alert('Error downloading PDF. Please try again.')
     }
   }
 
   const viewReport = async (report: Report) => {
     setSelectedReport(report)
     setShowModal(true)
-    
+
     // Auto-mark as under review if status is pending
     if (report.status === 'pending') {
       try {
-        const token = localStorage.getItem('adminToken')
-        await fetch(`http://localhost:8000/api/admin/reports/${report.id}/mark_under_review/`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Token ${token}`,
-            'Content-Type': 'application/json',
-          },
-        })
+        await reportsAPI.markUnderReview(report.id)
         // Refresh reports list to show updated status
         fetchReports()
       } catch (error) {
@@ -191,10 +197,10 @@ export default function ReportsPage() {
       rejected: { bg: 'bg-gray-100 text-gray-800', text: 'Rejected', icon: XCircle },
       resolved: { bg: 'bg-green-100 text-green-800', text: 'Resolved', icon: CheckCircle },
     }
-    
+
     const badge = badges[status] || badges.pending
     const Icon = badge.icon
-    
+
     return (
       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${badge.bg}`}>
         <Icon className="w-3 h-3 mr-1" />
@@ -222,7 +228,7 @@ export default function ReportsPage() {
               <Flag className="w-8 h-8 text-gray-400" />
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -232,7 +238,7 @@ export default function ReportsPage() {
               <Clock className="w-8 h-8 text-yellow-400" />
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -242,7 +248,7 @@ export default function ReportsPage() {
               <Eye className="w-8 h-8 text-blue-400" />
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -252,7 +258,7 @@ export default function ReportsPage() {
               <CheckCircle className="w-8 h-8 text-red-400" />
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -262,7 +268,7 @@ export default function ReportsPage() {
               <XCircle className="w-8 h-8 text-gray-400" />
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -296,7 +302,7 @@ export default function ReportsPage() {
               <option value="resolved">Resolved</option>
             </select>
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               <Filter className="w-4 h-4 inline mr-1" />
@@ -311,9 +317,11 @@ export default function ReportsPage() {
               <option value="post">Post</option>
               <option value="message">Message</option>
               <option value="profile">Profile</option>
+              <option value="material">Material Listing</option>
+              <option value="material_request">Material Request</option>
             </select>
           </div>
-          
+
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               <Search className="w-4 h-4 inline mr-1" />
@@ -457,12 +465,61 @@ export default function ReportsPage() {
                   <p className="text-gray-900">{selectedReport.description}</p>
                 </div>
 
+                {/* Material Details - Show PDF download link for material reports */}
+                {selectedReport.reported_content_details?.type === 'material' && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <h3 className="font-semibold text-gray-700 mb-2">Reported Material Details</h3>
+                    <div className="space-y-2">
+                      <p className="text-sm"><span className="font-medium">Title:</span> {selectedReport.reported_content_details.title}</p>
+                      <p className="text-sm"><span className="font-medium">Type:</span> {selectedReport.reported_content_details.material_type}</p>
+                      {selectedReport.reported_content_details.semester && (
+                        <p className="text-sm"><span className="font-medium">Semester:</span> {selectedReport.reported_content_details.semester}</p>
+                      )}
+                      {selectedReport.reported_content_details.course && (
+                        <p className="text-sm"><span className="font-medium">Course:</span> {selectedReport.reported_content_details.course}</p>
+                      )}
+
+                      {/* PDF Download Button */}
+                      {selectedReport.reported_content_details.material_type_raw === 'pdf' && selectedReport.reported_content_details.pdf_download_url && (
+                        <div className="mt-3">
+                          <button
+                            onClick={() => handleDownloadPDF(
+                              selectedReport.reported_content_details!.pdf_download_url!,
+                              `${selectedReport.reported_content_details!.title || 'material'}.pdf`
+                            )}
+                            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                          >
+                            <Download className="w-4 h-4 mr-2" />
+                            Download PDF to Verify
+                          </button>
+                          <p className="text-xs text-gray-600 mt-2">
+                            <AlertTriangle className="w-3 h-3 inline mr-1" />
+                            Download the PDF to verify if the report is valid
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Book Image */}
+                      {selectedReport.reported_content_details.material_type_raw === 'book' && selectedReport.reported_content_details.book_image_url && (
+                        <div className="mt-3">
+                          <p className="text-sm font-medium mb-2">Book Image:</p>
+                          <img
+                            src={selectedReport.reported_content_details.book_image_url}
+                            alt="Book"
+                            className="w-full max-w-md rounded-lg border"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <h3 className="font-semibold text-gray-700 mb-2">Screenshot Evidence</h3>
                   {selectedReport.screenshot ? (
-                    <img 
-                      src={selectedReport.screenshot.startsWith('http') ? selectedReport.screenshot : `http://localhost:8000${selectedReport.screenshot}`}
-                      alt="Report screenshot" 
+                    <img
+                      src={selectedReport.screenshot}
+                      alt="Report screenshot"
                       className="w-full rounded-lg border"
                       onError={(e) => {
                         console.error('Image load error:', selectedReport.screenshot)

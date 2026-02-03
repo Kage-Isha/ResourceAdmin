@@ -59,7 +59,7 @@ export default function ContactsPage() {
     try {
       const token = localStorage.getItem('adminToken')
       const params = new URLSearchParams()
-      
+
       if (searchTerm) params.append('search', searchTerm)
       if (filterSubject !== 'all') params.append('subject', filterSubject)
       if (filterStatus === 'read') params.append('is_read', 'true')
@@ -107,22 +107,22 @@ export default function ContactsPage() {
 
   const toggleRead = async (id: number) => {
     // Optimistic update - update UI immediately
-    const updatedContacts = contacts.map(c => 
+    const updatedContacts = contacts.map(c =>
       c.id === id ? { ...c, is_read: !c.is_read } : c
     )
     setContacts(updatedContacts)
-    
+
     if (selectedContact?.id === id) {
       setSelectedContact({ ...selectedContact, is_read: !selectedContact.is_read })
     }
-    
+
     // Update statistics optimistically
     if (statistics) {
       const isCurrentlyRead = contacts.find(c => c.id === id)?.is_read
       setStatistics({
         ...statistics,
-        unread_messages: isCurrentlyRead 
-          ? statistics.unread_messages + 1 
+        unread_messages: isCurrentlyRead
+          ? statistics.unread_messages + 1
           : statistics.unread_messages - 1
       })
     }
@@ -151,22 +151,22 @@ export default function ContactsPage() {
 
   const toggleReplied = async (id: number) => {
     // Optimistic update - update UI immediately
-    const updatedContacts = contacts.map(c => 
+    const updatedContacts = contacts.map(c =>
       c.id === id ? { ...c, is_replied: !c.is_replied } : c
     )
     setContacts(updatedContacts)
-    
+
     if (selectedContact?.id === id) {
       setSelectedContact({ ...selectedContact, is_replied: !selectedContact.is_replied })
     }
-    
+
     // Update statistics optimistically
     if (statistics) {
       const isCurrentlyReplied = contacts.find(c => c.id === id)?.is_replied
       setStatistics({
         ...statistics,
-        unreplied_messages: isCurrentlyReplied 
-          ? statistics.unreplied_messages + 1 
+        unreplied_messages: isCurrentlyReplied
+          ? statistics.unreplied_messages + 1
           : statistics.unreplied_messages - 1
       })
     }
@@ -223,10 +223,7 @@ export default function ContactsPage() {
 
     try {
       const token = localStorage.getItem('adminToken')
-      console.log('Sending reply to contact:', id)
-      console.log('Reply text:', replyText)
-      console.log('Token:', token ? 'Present' : 'Missing')
-      
+
       const response = await fetch(`http://localhost:8000/api/admin/contacts/${id}/send_reply/`, {
         method: 'POST',
         headers: {
@@ -236,29 +233,24 @@ export default function ContactsPage() {
         body: JSON.stringify({ reply: replyText }),
       })
 
-      console.log('Response status:', response.status)
-      console.log('Response ok:', response.ok)
-
       if (response.ok) {
         const data = await response.json()
-        console.log('Success response:', data)
         alert('Reply sent successfully! User will receive a notification.')
-        
+
         // Clear the textarea
         const textarea = document.getElementById(`reply-${id}`) as HTMLTextAreaElement
         if (textarea) textarea.value = ''
-        
+
         // Refresh data
         fetchContacts()
         fetchStatistics()
         setSelectedContact(data.data)
-        
+
         button.textContent = 'Sent ✓'
         button.classList.remove('bg-blue-600', 'hover:bg-blue-700')
         button.classList.add('bg-green-600')
       } else {
         const errorText = await response.text()
-        console.error('Error response:', errorText)
         let errorMessage = 'Failed to send reply'
         try {
           const error = JSON.parse(errorText)
@@ -471,9 +463,8 @@ export default function ContactsPage() {
               <div
                 key={contact.id}
                 onClick={() => setSelectedContact(contact)}
-                className={`p-4 cursor-pointer hover:bg-gray-50 transition-colors ${
-                  selectedContact?.id === contact.id ? 'bg-blue-50' : ''
-                } ${!contact.is_read ? 'bg-blue-50/30' : ''}`}
+                className={`p-4 cursor-pointer hover:bg-gray-50 transition-colors ${selectedContact?.id === contact.id ? 'bg-blue-50' : ''
+                  } ${!contact.is_read ? 'bg-blue-50/30' : ''}`}
               >
                 <div className="flex items-start justify-between mb-2">
                   <div className="flex-1">
@@ -513,7 +504,7 @@ export default function ContactsPage() {
               </div>
             ))}
           </div>
-          
+
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="p-4 border-t border-gray-200 flex justify-between items-center">
@@ -558,22 +549,20 @@ export default function ContactsPage() {
                 <div className="flex gap-2 flex-wrap">
                   <button
                     onClick={() => toggleRead(selectedContact.id)}
-                    className={`flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-md ${
-                      selectedContact.is_read
+                    className={`flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-md ${selectedContact.is_read
                         ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                         : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-                    }`}
+                      }`}
                   >
                     {selectedContact.is_read ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     {selectedContact.is_read ? 'Mark Unread' : 'Mark Read'}
                   </button>
                   <button
                     onClick={() => toggleReplied(selectedContact.id)}
-                    className={`flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-md ${
-                      selectedContact.is_replied
+                    className={`flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-md ${selectedContact.is_replied
                         ? 'bg-green-100 text-green-700 hover:bg-green-200'
                         : 'bg-orange-100 text-orange-700 hover:bg-orange-200'
-                    }`}
+                      }`}
                   >
                     <Reply className="h-4 w-4" />
                     {selectedContact.is_replied ? 'Replied' : 'Mark Replied'}
@@ -589,7 +578,7 @@ export default function ContactsPage() {
                   )}
                 </div>
               </div>
-              
+
               <div className="flex-1 p-4 overflow-y-auto">
                 <div className="mb-6">
                   <h3 className="text-sm font-semibold text-gray-700 mb-2">Message</h3>
@@ -597,7 +586,7 @@ export default function ContactsPage() {
                     <p className="text-gray-900 whitespace-pre-wrap">{selectedContact.message}</p>
                   </div>
                 </div>
-                
+
                 <div className="mb-6">
                   <h3 className="text-sm font-semibold text-gray-700 mb-2">Details</h3>
                   <div className="space-y-2 text-sm">
@@ -628,7 +617,7 @@ export default function ContactsPage() {
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="mb-6">
                   <h3 className="text-sm font-semibold text-gray-700 mb-2">Admin Notes</h3>
                   <textarea

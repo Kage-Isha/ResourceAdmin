@@ -1,12 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usersAPI, newsAPI } from '@/lib/api'
+import { usersAPI, newsAPI, reportsAPI } from '@/lib/api'
 import { UserStatistics } from '@/lib/types'
-import { TrendingUp, Users, Newspaper, Activity } from 'lucide-react'
+import { TrendingUp, Users, Newspaper, Activity, Flag, AlertTriangle } from 'lucide-react'
+
 
 export default function AnalyticsPage() {
   const [userStats, setUserStats] = useState<UserStatistics | null>(null)
+  const [reportStats, setReportStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
 
@@ -22,8 +24,12 @@ export default function AnalyticsPage() {
 
   const fetchAnalytics = async () => {
     try {
-      const response = await usersAPI.getStatistics()
-      setUserStats(response.data)
+      const [userRes, reportRes] = await Promise.all([
+        usersAPI.getStatistics(),
+        reportsAPI.getStatistics()
+      ])
+      setUserStats(userRes.data)
+      setReportStats(reportRes.data)
     } catch (error) {
       console.error('Error fetching analytics:', error)
     } finally {
@@ -135,6 +141,34 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </div>
+
+      {/* Reporting Insights */}
+      <div className="mb-8">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Reporting Insights</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <AnalyticsCard
+            title="Users with Reports"
+            value={reportStats?.users_with_reports || 0}
+            icon={Flag}
+            color="blue"
+            trend="+5%"
+          />
+          <AnalyticsCard
+            title="Flagged Users (3+)"
+            value={reportStats?.flagged_users_count || 0}
+            icon={AlertTriangle}
+            color="red"
+            trend="+2%"
+          />
+          <AnalyticsCard
+            title="Avg Reports/User"
+            value={reportStats?.average_reports_per_user || 0}
+            icon={Activity}
+            color="purple"
+            trend="-1%"
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -143,7 +177,7 @@ interface AnalyticsCardProps {
   title: string
   value: number
   icon: any
-  color: 'blue' | 'green' | 'purple' | 'indigo'
+  color: 'blue' | 'green' | 'purple' | 'indigo' | 'red'
   trend: string
 }
 
@@ -153,6 +187,7 @@ function AnalyticsCard({ title, value, icon: Icon, color, trend }: AnalyticsCard
     green: 'bg-green-500',
     purple: 'bg-purple-500',
     indigo: 'bg-indigo-500',
+    red: 'bg-red-500',
   }
 
   return (

@@ -44,7 +44,7 @@ export default function UserDetailPage() {
     if (!user) return
     const action = user.is_active ? 'ban' : 'unban'
     if (!confirm(`Are you sure you want to ${action} this user?`)) return
-    
+
     try {
       await usersAPI.toggleBan(user.id)
       fetchUser()
@@ -108,14 +108,12 @@ export default function UserDetailPage() {
               <h1 className="text-3xl font-bold text-white">{user.full_name || user.username}</h1>
               <p className="text-primary-100 mt-1">@{user.username}</p>
               <div className="flex items-center mt-3 space-x-3">
-                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                  user.is_verified ? 'bg-green-500 text-white' : 'bg-yellow-500 text-white'
-                }`}>
+                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${user.is_verified ? 'bg-green-500 text-white' : 'bg-yellow-500 text-white'
+                  }`}>
                   {user.is_verified ? 'Verified' : 'Unverified'}
                 </span>
-                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                  user.is_active ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
-                }`}>
+                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${user.is_active ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
+                  }`}>
                   {user.is_active ? 'Active' : 'Inactive'}
                 </span>
                 {user.is_staff && (
@@ -140,9 +138,8 @@ export default function UserDetailPage() {
             </button>
             <button
               onClick={handleToggleBan}
-              className={`flex items-center px-4 py-2 text-white rounded-lg transition-colors ${
-                user.is_active ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
-              }`}
+              className={`flex items-center px-4 py-2 text-white rounded-lg transition-colors ${user.is_active ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
+                }`}
             >
               <Ban className="h-5 w-5 mr-2" />
               {user.is_active ? 'Ban User' : 'Unban User'}
@@ -165,16 +162,6 @@ export default function UserDetailPage() {
                   <div className="flex items-center text-gray-700">
                     <Phone className="h-5 w-5 mr-3 text-gray-400" />
                     <span>{user.phone_number}</span>
-                  </div>
-                )}
-                {user.address && (
-                  <div className="flex items-start text-gray-700">
-                    <MapPin className="h-5 w-5 mr-3 text-gray-400 mt-0.5" />
-                    <div>
-                      <div>{user.address}</div>
-                      <div>{user.city}, {user.country}</div>
-                      {user.postal_code && <div>{user.postal_code}</div>}
-                    </div>
                   </div>
                 )}
               </div>
